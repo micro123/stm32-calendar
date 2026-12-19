@@ -14,6 +14,10 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    env:
+      ZEPHYR_VERSION: v4.5.0
+      SDK_VERSION: 1.0.1
+      WEST_MODULES: cmsis cmsis_6 hal_stm32 lvgl mcuboot mbedtls tf-psa-crypto zcbor
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,28 +37,57 @@ jobs:
             fonts-wqy-microhei fonts-dejavu-core
           echo "ZEPHYR_WORKSPACE=$RUNNER_TEMP/Zephyr" >> "$GITHUB_ENV"
 
-      - name: Prepare Zephyr and ARM toolchain
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Restore Zephyr, ARM SDK and pip downloads
+        id: deps
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: deps-v1-ubuntu24-${{ runner.arch }}-${{ env.ZEPHYR_VERSION }}-${{ env.SDK_VERSION }}-${{ env.WEST_MODULES }}-${{ hashFiles('.github/requirements-ci.txt') }}
+          path: |
+            ${{ runner.temp }}/Zephyr/.west
+            ${{ runner.temp }}/Zephyr/zephyr
+            ${{ runner.temp }}/Zephyr/modules
+            ${{ runner.temp }}/Zephyr/bootloader
+            ~/zephyr-sdk-${{ env.SDK_VERSION }}
+            ~/.cache/pip
+
+      - name: Create Python environment
         run: |
           python3 -m venv "$ZEPHYR_WORKSPACE/.venv"
           source "$ZEPHYR_WORKSPACE/.venv/bin/activate"
-          python -m pip install west==1.5.0
-          git clone --depth 1 --branch v4.5.0 https://github.com/zephyrproject-rtos/zephyr.git "$ZEPHYR_WORKSPACE/zephyr"
+          python -m pip install -r .github/requirements-ci.txt
+          echo "$ZEPHYR_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+
+      - name: Download Zephyr sources
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: |
           cd "$ZEPHYR_WORKSPACE"
+          git clone --depth 1 --branch "$ZEPHYR_VERSION" https://github.com/zephyrproject-rtos/zephyr.git zephyr
           west init -l zephyr
-          west update --narrow -o=--depth=1 cmsis cmsis_6 hal_stm32 lvgl mcuboot mbedtls tf-psa-crypto zcbor
-          python -m pip install -r zephyr/scripts/requirements-base.txt imgtool==2.4.0 Pillow==13.0.0
+          read -ra modules <<< "$WEST_MODULES"
+          west update --narrow -o=--depth=1 "${modules[@]}"
+
+      - name: Configure Zephyr
+        run: |
+          cd "$ZEPHYR_WORKSPACE"
+          python -m pip install -r zephyr/scripts/requirements-base.txt
           west zephyr-export
-          west sdk install --version 1.0.1 --gnu-toolchains arm-zephyr-eabi --personal-access-token "$GH_TOKEN"
+          echo "Dependency cache hit: ${{ steps.deps.outputs.cache-hit == 'true' }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Download ARM toolchain
+        if: steps.deps.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$ZEPHYR_WORKSPACE"
+          west sdk install --version "$SDK_VERSION" --gnu-toolchains arm-zephyr-eabi --personal-access-token "$GH_TOKEN"
 
       - name: Run host tests
         run: ./tests/run.sh
 
       - name: Build and verify signed images
         run: |
+          export ZEPHYR_SDK_INSTALL_DIR="$HOME/zephyr-sdk-$SDK_VERSION"
           ./build.sh
-          source "$ZEPHYR_WORKSPACE/.venv/bin/activate"
           python tools/factory.py --check build/secure/factory.bin keys/signing.pem
           cd build/secure
           sha256sum factory.bin application.signed.bin > SHA256SUMS

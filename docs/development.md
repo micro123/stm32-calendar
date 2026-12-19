@@ -47,6 +47,8 @@ deactivate
 
 [构建工作流](../.github/workflows/firmware.yml) 在推送 main、提交拉取请求、手动运行和推送版本标签时执行。工作流安装指定版本的 Zephyr 和 ARM 工具链，运行主机测试，编译 MCUboot 和应用，再检查镜像布局与签名。Git 只记录源码、配置、项目密钥、资料和测试。历史提交中的旧固件保留，当前分支不再跟踪固件文件。
 
+工作流使用 `actions/cache` 缓存 Zephyr 源码、west 模块、ARM SDK 和 pip 下载包。缓存键包含运行环境、Zephyr 和 SDK 版本、模块列表及 [Python 依赖](../.github/requirements-ci.txt) 的哈希。首次运行或缓存被清理后会重新下载，命中时跳过源码和 SDK 下载。每次仍会安装系统依赖、重建 Python 虚拟环境、运行测试并从源码编译和验签。Actions 的任务摘要中可查看 `Dependency cache hit`。需要强制重建缓存时，递增工作流中的 `deps-v1` 前缀。
+
 - 日常构建可在 [Actions](https://github.com/micro123/stm32-calendar/actions/workflows/firmware.yml) 的成功运行中下载 `stm32-calendar-提交哈希`，保留 30 天。手动触发时选择 Run workflow。
 - 正式发布时先修改 VERSION、提交并推送 main，检查构建通过后再推送同一提交的版本标签。标签必须匹配 VERSION，否则构建会失败。发布任务从构建任务下载已验签的文件，将 `factory.bin`、`application.signed.bin` 和 `SHA256SUMS` 附加到 [GitHub Releases](https://github.com/micro123/stm32-calendar/releases)。构建任务只有读取仓库的权限，发布任务仅在推送标签时获得写入权限。
 - 只有版本号变更后才创建新标签。不要重新指向旧标签。签名和构建环境可能造成文件哈希不同，使用下载包内配套的 SHA256SUMS 校验。自动构建完成后仍需在板上试运行，再确认升级。
