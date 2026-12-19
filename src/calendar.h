@@ -1,7 +1,9 @@
 #pragma once
 #include <stdbool.h>
 
-struct date { int year, month, day; };
+struct date {
+	int year, month, day;
+};
 /* Negative month numbers denote an intercalary lunar month. */
 struct date lunar(struct date d);
 int days_in_month(int year, int month);

@@ -12,14 +12,32 @@ int calendar_usb_start(void)
 {
 	struct usbd_context *ctx = &calendar_usb;
 	int rc = usbd_add_descriptor(ctx, &lang);
-	if (!rc) rc = usbd_add_descriptor(ctx, &manufacturer);
-	if (!rc) rc = usbd_add_descriptor(ctx, &product);
-	if (!rc) rc = usbd_add_descriptor(ctx, &serial_number);
-	if (!rc) rc = usbd_add_configuration(ctx, USBD_SPEED_FS, &config);
-	if (!rc) rc = usbd_register_class(ctx, "cdc_acm_0", USBD_SPEED_FS, 1);
-	if (!rc) rc = usbd_register_class(ctx, "cdc_acm_1", USBD_SPEED_FS, 1);
-	if (!rc) rc = usbd_device_set_code_triple(ctx, USBD_SPEED_FS, USB_BCC_MISCELLANEOUS, 2, 1);
-	if (!rc) rc = usbd_init(ctx);
-	if (!rc) rc = usbd_enable(ctx);
+	if (!rc) {
+		rc = usbd_add_descriptor(ctx, &manufacturer);
+	}
+	if (!rc) {
+		rc = usbd_add_descriptor(ctx, &product);
+	}
+	if (!rc) {
+		rc = usbd_add_descriptor(ctx, &serial_number);
+	}
+	if (!rc) {
+		rc = usbd_add_configuration(ctx, USBD_SPEED_FS, &config);
+	}
+	if (!rc) {
+		rc = usbd_register_class(ctx, "cdc_acm_0", USBD_SPEED_FS, 1);
+	}
+	if (!rc) {
+		rc = usbd_register_class(ctx, "cdc_acm_1", USBD_SPEED_FS, 1);
+	}
+	if (!rc) {
+		rc = usbd_device_set_code_triple(ctx, USBD_SPEED_FS, USB_BCC_MISCELLANEOUS, 2, 1);
+	}
+	if (!rc) {
+		rc = usbd_init(ctx);
+	}
+	if (!rc) {
+		rc = usbd_enable(ctx);
+	}
 	return rc;
 }
