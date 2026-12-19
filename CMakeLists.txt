@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.28.0)
 list(APPEND BOARD_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(h743_calendar)
-target_sources(app PRIVATE src/main.c src/calendar.c src/control.c src/usb.c src/gesture.c src/touch.c src/storage.c)
+target_sources(app PRIVATE src/main.c src/calendar.c src/control.c src/usb.c src/gesture.c src/touch.c src/storage.c src/sdcard.c src/sd_layout.c)
 
 set(FONT_FILE ${CMAKE_CURRENT_BINARY_DIR}/glyphs.inc)
 add_custom_command(OUTPUT ${FONT_FILE}

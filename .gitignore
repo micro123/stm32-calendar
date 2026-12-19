@@ -2,3 +2,8 @@
 /.tools/
 /.venv/
 __pycache__/
+/firmware/
+*.bin
+*.hex
+*.elf
+*.uf2

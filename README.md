@@ -2,7 +2,7 @@
 
 7 寸 1024 × 600 RGB 屏，Zephyr 4.5.0、LVGL 9.6.0 和 MCUboot 2.5.0。支持 2000 至 2099 年的公历、农历、闰月、生肖、节日和二十四节气。节日标注不包含法定调休安排。
 
-**[首次从空片烧录、校时、日常升级和回滚](docs/flashing.md)** · [硬件资料](docs/hardware/README.md) · [编译和开发](docs/development.md) · [预编译固件](firmware/v1.2.1/)
+**[首次从空片烧录、校时、日常升级和回滚](docs/flashing.md)** · [硬件资料](docs/hardware/README.md) · [编译和开发](docs/development.md) · [发布固件](https://github.com/micro123/stm32-calendar/releases/latest) · [自动构建](https://github.com/micro123/stm32-calendar/actions/workflows/firmware.yml)
 
 > 本项目特意公开了演示板的 ECDSA-P256 签名私钥。任何人都能生成这块板接受的升级包，请勿将它用于其他产品。自行部署时可使用独立密钥，见开发说明。
 
@@ -34,6 +34,7 @@
 | `LIGHT ON` / `LIGHT OFF` | 打开或关闭背光。关闭时忽略日历手势 |
 | `TOUCH` | 查看触控芯片、分辨率、触摸次数、最近坐标和总线错误数 |
 | `STORAGE` | 读取外部串行 Flash 的 JEDEC ID 和容量，不读取用户数据 |
+| `SD` | 只读查询 SD 卡总扇区数、块大小、总容量、分区表和文件系统标识 |
 | `HELP` | 列出命令 |
 
 `ERR UNSET` 表示 RTC 还没有有效日期，`ERR INPUT` 表示命令格式、日期或时间无效。断电走时取决于备用电池及其供电回路，尚未验证长时间断电保持。

@@ -42,7 +42,20 @@ deactivate
 - `./build.sh` 只编译和验签。变更 SDK、板级配置或签名密钥后可用 `./build.sh -p always` 做干净构建。
 - `build/secure/factory.bin` 用于首次安装。带参数执行 `./tools/flash.sh build/secure/factory.bin` 烧录这份包，省略参数则脚本会先构建再烧录。
 - `build/secure/application.signed.bin` 用于日常试升级。执行 `./tools/update.sh test`，按[升级步骤](flashing.md#日常升级)验证成功后再确认。
-- 发布时把两份文件一起复制到新的 `firmware/v版本号/` 目录，进入该目录运行 `sha256sum factory.bin application.signed.bin > SHA256SUMS`，将固件、源码和文档一起提交并标记版本。保留经过实板验证的那一份签名文件。重复签名时文件哈希可能不同。
+
+## GitHub Actions 自动生成固件
+
+[构建工作流](../.github/workflows/firmware.yml) 在推送 main、提交拉取请求、手动运行和推送版本标签时执行。工作流安装指定版本的 Zephyr 和 ARM 工具链，运行主机测试，编译 MCUboot 和应用，再检查镜像布局与签名。Git 只记录源码、配置、项目密钥、资料和测试。历史提交中的旧固件保留，当前分支不再跟踪固件文件。
+
+- 日常构建可在 [Actions](https://github.com/micro123/stm32-calendar/actions/workflows/firmware.yml) 的成功运行中下载 `stm32-calendar-提交哈希`，保留 30 天。手动触发时选择 Run workflow。
+- 正式发布时先修改 VERSION、提交并推送 main，检查构建通过后再推送同一提交的版本标签。标签必须匹配 VERSION，否则构建会失败。发布任务从构建任务下载已验签的文件，将 `factory.bin`、`application.signed.bin` 和 `SHA256SUMS` 附加到 [GitHub Releases](https://github.com/micro123/stm32-calendar/releases)。构建任务只有读取仓库的权限，发布任务仅在推送标签时获得写入权限。
+- 只有版本号变更后才创建新标签。不要重新指向旧标签。签名和构建环境可能造成文件哈希不同，使用下载包内配套的 SHA256SUMS 校验。自动构建完成后仍需在板上试运行，再确认升级。
+
+```sh
+version=$(awk '/^(VERSION_MAJOR|VERSION_MINOR|PATCHLEVEL) / {print $3}' VERSION | paste -sd.)
+git tag "v$version"
+git push origin "v$version"
+```
 
 ## Flash 分区与余量
 
@@ -54,7 +67,7 @@ deactivate
 
 芯片共有 16 个 128 KiB 扇区，编程粒度 32 字节。MCUboot 使用 swap using offset，备用槽比主槽多一个扇区。主槽开头为 0x400 字节镜像头，向量表在 `0x08020400`。考虑交换尾部信息，工具将签名应用限制在 768 KiB。不要在槽内的空隙保存用户数据。
 
-1.2.1 的 MCUboot 为 28,328 字节，签名应用 457,743 字节，距离应用限制还有 328,689 字节。完整包 588,832 字节，包含对齐填充。LVGL 采用 RGB565 直接渲染，两个全屏缓冲共 2,457,600 字节，改变区域自动同步。LTDC 在垂直同步时切换帧。加上初始显示缓冲与山景，链接报告中 SDRAM 共 3,810,400 字节。
+1.2.2 本地实测的 MCUboot 为 28,328 字节，签名应用 465,954 字节，距离应用限制还有 320,478 字节。完整包 597,056 字节，包含对齐填充。LVGL 采用 RGB565 直接渲染，两个全屏缓冲共 2,457,600 字节，改变区域自动同步。LTDC 在垂直同步时切换帧。加上初始显示缓冲与山景，链接报告中 SDRAM 共 3,810,400 字节。
 
 ## 签名密钥
 
@@ -78,6 +91,7 @@ export CALENDAR_KEY="$HOME/.config/my-calendar/signing.pem"
 | [src/render.c](../src/render.c) | LVGL 控件、日历布局、时钟和事件 |
 | [src/touch.c](../src/touch.c) 和 [src/gesture.c](../src/gesture.c) | GT911 读取、LVGL 指针、滑动和日期选择 |
 | [src/main.c](../src/main.c) 和 [src/control.c](../src/control.c) | RTC、显示状态和 PC 命令 |
+| [src/sdcard.c](../src/sdcard.c) 和 [src/sd_layout.c](../src/sd_layout.c) | SDMMC1 只读探测与分区标识 |
 | [src/storage.c](../src/storage.c) | 只读外部 Flash 身份查询 |
 | [src/calendar.c](../src/calendar.c) 和 [tools/months.py](../tools/months.py) | 农历与节气。数据表已入库，需要重建时执行 `.venv/bin/python tools/months.py` |
 

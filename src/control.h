@@ -12,6 +12,7 @@ enum action {
 	CMD_QUERY,
 	CMD_TOUCH,
 	CMD_STORAGE,
+	CMD_SD,
 	CMD_HELP
 };
 struct command {

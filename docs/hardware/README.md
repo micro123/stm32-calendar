@@ -26,8 +26,16 @@
 | 主控片内 Flash | 2 MiB | 是 | MCUboot、应用和备用槽，分区已覆盖整片 |
 | 板载 W25Q64 串行 Flash | 8 MiB | 是 | 已读到 JEDEC ID，未挂载文件系统或检查已有内容 |
 | 外部 SDRAM | 32 MiB | 否 | LVGL 双缓冲、启动帧和山景图 |
-| SD 接口 | 由卡决定 | 是 | 原理图有接口，未确认插卡情况，未启用驱动 |
+| SD 接口 | 由卡决定 | 是 | 已实测 SDMMC1 四线读卡，可查询容量与分区标识 |
 
 运行 `./tools/clock.sh STORAGE` 可复查，当前实测为 `OK JEDEC EF4017 BYTES 8388608`。QSPI 的 CS、CLK、IO0、IO1、IO2、IO3 分别为 PB6、PB2、PF8、PF9、PF7、PF6。诊断使用普通 SPI 模式，只发送 0x9F，不启用写入或自动格式化。容量值表示芯片总容量。
 
 后续可将纪念日、农历生日、亮度和提醒设置放在外部 Flash。接入存储前先检查原有内容，再划定独立数据区。若切换到硬件 QSPI 驱动，应移除复用同组引脚的软件 SPI 诊断总线。
+
+## SD 卡检测
+
+SDMMC1 的 D0 至 D3 接 PC8 至 PC11，时钟 PC12，命令 PD2。PLL2 R 提供独立的 48 MHz 内核时钟。未配置插卡检测 GPIO，只有执行 `./tools/clock.sh SD` 时才初始化卡并读取元数据。无卡也可以正常使用日历。
+
+实板样例为 `OK SD SECTORS 61067264 BLOCK 512 MIB 29818 TABLE MBR START 63 FS FAT32`。这张卡共有 61,067,264 个 512 字节扇区，约 29.12 GiB。第一个有效 MBR 分区从 LBA 63 开始，卷引导扇区有 FAT32 标识。
+
+查询只读第 0 扇区及首个有效 MBR 分区的引导扇区，不挂载、格式化或写卡。结果为总容量，不代表剩余空间或文件系统完整性。`DIRECT` 表示直接从第 0 扇区识别到卷，`PROTECTIVE_MBR` 表示保护性 MBR，暂不解析 GPT。`UNKNOWN` 表示无法从这些标识判断格式。遇到 `ERR SD INIT` 或 `ERR SD READ` 时，断电检查插卡方向和接触，再上电重试。

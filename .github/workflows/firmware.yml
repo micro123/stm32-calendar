@@ -1,0 +1,91 @@
+name: Firmware
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check release version
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(awk '/^(VERSION_MAJOR|VERSION_MINOR|PATCHLEVEL) / {print $3}' VERSION | paste -sd.)
+          test "$GITHUB_REF_NAME" = "v$version"
+
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build gperf device-tree-compiler python3-venv \
+            fonts-wqy-microhei fonts-dejavu-core
+          echo "ZEPHYR_WORKSPACE=$RUNNER_TEMP/Zephyr" >> "$GITHUB_ENV"
+
+      - name: Prepare Zephyr and ARM toolchain
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -m venv "$ZEPHYR_WORKSPACE/.venv"
+          source "$ZEPHYR_WORKSPACE/.venv/bin/activate"
+          python -m pip install west==1.5.0
+          git clone --depth 1 --branch v4.5.0 https://github.com/zephyrproject-rtos/zephyr.git "$ZEPHYR_WORKSPACE/zephyr"
+          cd "$ZEPHYR_WORKSPACE"
+          west init -l zephyr
+          west update --narrow -o=--depth=1 cmsis cmsis_6 hal_stm32 lvgl mcuboot mbedtls tf-psa-crypto zcbor
+          python -m pip install -r zephyr/scripts/requirements-base.txt imgtool==2.4.0 Pillow==13.0.0
+          west zephyr-export
+          west sdk install --version 1.0.1 --gnu-toolchains arm-zephyr-eabi --personal-access-token "$GH_TOKEN"
+
+      - name: Run host tests
+        run: ./tests/run.sh
+
+      - name: Build and verify signed images
+        run: |
+          ./build.sh
+          source "$ZEPHYR_WORKSPACE/.venv/bin/activate"
+          python tools/factory.py --check build/secure/factory.bin keys/signing.pem
+          cd build/secure
+          sha256sum factory.bin application.signed.bin > SHA256SUMS
+          sha256sum --check SHA256SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stm32-calendar-${{ github.sha }}
+          path: |
+            build/secure/factory.bin
+            build/secure/application.signed.bin
+            build/secure/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: stm32-calendar-${{ github.sha }}
+      - name: Publish verified binaries for this tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "STM32 Calendar $GITHUB_REF_NAME" \
+            --notes '空片首次安装用 factory.bin，日常 USB 升级用 application.signed.bin。请先校验 SHA256SUMS。演示板签名密钥已公开。' \
+            factory.bin application.signed.bin SHA256SUMS

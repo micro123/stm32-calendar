@@ -33,6 +33,7 @@ int main(void)
 	assert(parse("GET").action == CMD_GET);
 	assert(parse("TOUCH").action == CMD_TOUCH);
 	assert(parse("STORAGE").action == CMD_STORAGE);
+	assert(parse("SD").action == CMD_SD);
 	start_display(NULL);
 	int count = 0;
 	struct date prev = {0};

@@ -1,10 +1,19 @@
 """Rasterize only glyphs used by the 1024x600 calendar, at build time."""
 import sys
+from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
-zh = '/usr/share/fonts/wenquanyi/wqy-microhei/wqy-microhei.ttc'
-roman = '/usr/share/fonts/TTF/DejaVuSans.ttf'
-serif = '/usr/share/fonts/TTF/DejaVuSerif.ttf'
+def font_file(name):
+    # Both Arch and Ubuntu package the same fonts under different subdirectories.
+    match = next(Path('/usr/share/fonts').rglob(name), None)
+    if match is None:
+        sys.exit(f'Missing font {name}. Install WenQuanYi Micro Hei and DejaVu Sans/Serif.')
+    return str(match)
+
+
+zh = font_file('wqy-microhei.ttc')
+roman = font_file('DejaVuSans.ttf')
+serif = font_file('DejaVuSerif.ttf')
 num = '0123456789'
 dates = '初一二三四五六七八九十廿正冬腊月闰'
 special = '除夕春节元宵端午七中秋重阳腊八旦劳动国庆小寒大立雨水惊蛰分清明谷夏满芒种至暑处白露霜降雪冬'

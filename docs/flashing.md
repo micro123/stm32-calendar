@@ -15,18 +15,22 @@
 以下命令使用 Bash。第一次在新电脑上操作时安装 Git、Python 3、pip、venv、dfu-util 0.11、usbutils、sudo 和 GNU coreutils。Arch Linux 可使用下列命令。
 
 ```sh
-sudo pacman -S --needed git python python-pip dfu-util usbutils
+sudo pacman -S --needed git python python-pip dfu-util usbutils curl
 git clone https://github.com/micro123/stm32-calendar.git
 cd stm32-calendar
 python3 -m venv .venv
 .venv/bin/python -m pip install -r tools/requirements.txt
 ```
 
-已有仓库和环境时，从仓库根目录直接执行后续命令。先验包，这一步不会访问设备。
+已有仓库和环境时，从仓库根目录直接执行后续命令。固件由 GitHub Actions 构建，克隆源码后还需下载。下面从 [Releases](https://github.com/micro123/stm32-calendar/releases) 获取 1.2.2 并验包，这一步不会访问设备。也可将 [Actions](https://github.com/micro123/stm32-calendar/actions/workflows/firmware.yml) 中同一版本的 Artifacts 压缩包解压到相同目录，跳过下载循环。
 
 ```sh
-(cd firmware/v1.2.1 && sha256sum -c SHA256SUMS)
-./tools/flash.sh --check firmware/v1.2.1/factory.bin
+mkdir -p firmware/v1.2.2
+for file in factory.bin application.signed.bin SHA256SUMS; do
+  curl -fL --retry 3 "https://github.com/micro123/stm32-calendar/releases/download/v1.2.2/$file" -o "firmware/v1.2.2/$file" || break
+done
+(cd firmware/v1.2.2 && sha256sum -c SHA256SUMS)
+./tools/flash.sh --check firmware/v1.2.2/factory.bin
 ```
 
 两个文件都应显示 `OK`，并看到 `Image was correctly validated` 和版本号。保留同目录下的两个 bin 文件，脚本会核对应用签名、向量表、偏移和完整包内的应用内容。SHA256SUMS 校验文件传输完整性。项目密钥已公开，安装前还需自行核对包的来源。
@@ -46,7 +50,7 @@ sudo dfu-util -d 0483:df11 -l
 3. 确认目标后执行完整烧录。脚本会擦写镜像覆盖的片内扇区，写入起点为 `0x08000000`，随后回读逐字节比较并请求退出 DFU。全程保持供电稳定。
 
 ```sh
-./tools/flash.sh firmware/v1.2.1/factory.bin
+./tools/flash.sh firmware/v1.2.2/factory.bin
 ```
 
 4. 应看到 `Verified ... bytes.`。等待数秒，检查正常运行时的 USB 身份与两个串口。
@@ -75,6 +79,8 @@ TZ=Asia/Shanghai ./tools/clock.sh sync
 ./tools/clock.sh
 ./tools/clock.sh TOUCH
 ./tools/clock.sh STORAGE
+# 已插卡时可选，只读检查 SD 卡
+./tools/clock.sh SD
 ```
 
 首次显示“待校时”属于正常情况。核对 PC 时间和时区后校时。预期 `GET` 返回正确时间和 `LIVE LCD 1 LIGHT 1`，触控显示 `GT911 0x5d 1024x600`。检查时钟持续走动，再试一次翻月和点选。
@@ -89,10 +95,10 @@ TZ=Asia/Shanghai ./tools/clock.sh sync
 
 以 `active=True` 的记录为准。确认它的版本和 `confirmed=True`。如果当前还在试用，先确认或回滚，再发下一个包。
 
-**第二步，上传并试运行。** 下面以从低版本升级到 1.2.1 为例。已有同版本时跳过。如果是自行编译的新版本，运行 `./build.sh` 后使用 `./tools/update.sh test`，默认读取 `build/secure/application.signed.bin`。
+**第二步，上传并试运行。** 下面以从低版本升级到 1.2.2 为例。已有同版本时跳过。如果是自行编译的新版本，运行 `./build.sh` 后使用 `./tools/update.sh test`，默认读取 `build/secure/application.signed.bin`。
 
 ```sh
-./tools/update.sh test firmware/v1.2.1/application.signed.bin
+./tools/update.sh test firmware/v1.2.2/application.signed.bin
 ```
 
 脚本核对签名与 768 KiB 大小限制，通过 MCUmgr 上传到备用槽，设置试用标记并自动复位。看到 `Upgrade complete` 后保持供电，等待双串口重新出现，本板通常需要十余秒。不要在这个阶段重复按复位键。
@@ -133,7 +139,7 @@ TZ=Asia/Shanghai ./tools/clock.sh sync
 彻底恢复会清除 **整个 2 MiB 片内 Flash**，包括两个槽的残留状态、旧固件和可能存在的数据。先核对序列号和完整包。输入 `ERASE` 后才会执行。这个全擦分支未在当前正常工作的板上做破坏性实测。
 
 ```sh
-./tools/flash.sh --recover firmware/v1.2.1/factory.bin
+./tools/flash.sh --recover firmware/v1.2.2/factory.bin
 ```
 
 恢复后重新执行串口检查和校时。切勿将完整包发到管理口，也不要把应用包直接刷到 `0x08000000`，那会覆盖 MCUboot。

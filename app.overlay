@@ -123,3 +123,24 @@
 		};
 	};
 };
+
+/* Separate 48 MHz kernel clock. Leave the LCD and CPU PLLs unchanged. */
+&pll2 {
+	clocks = <&clk_hsi>;
+	div-m = <8>;
+	mul-n = <48>;
+	div-r = <8>;
+	status = "okay";
+};
+
+&sdmmc1 {
+	status = "okay";
+	clocks = <&rcc STM32_CLOCK(AHB3, 16)>, <&rcc STM32_SRC_PLL2_R SDMMC_SEL(1)>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&sdmmc1_d0_pc8 &sdmmc1_d1_pc9 &sdmmc1_d2_pc10 &sdmmc1_d3_pc11
+		     &sdmmc1_ck_pc12 &sdmmc1_cmd_pd2>;
+	bus-width = <4>;
+	clk-div = <60>;
+	max-bus-freq = <25000000>;
+	power-delay-ms = <20>;
+};
