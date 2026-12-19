@@ -6,6 +6,7 @@
 #include <zephyr/drivers/rtc.h>
 #include <zephyr/drivers/uart.h>
 #include <zephyr/kernel.h>
+#include <zephyr/linker/devicetree_regions.h>
 #include <zephyr/sys/printk.h>
 #include <string.h>
 
@@ -13,7 +14,11 @@ static const struct device *const lcd = DEVICE_DT_GET(DT_CHOSEN(zephyr_display))
 static const struct device *const clock_dev = DEVICE_DT_GET(DT_NODELABEL(rtc));
 static const struct device *const usb = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
 static struct date preview;
-static uint16_t *frame;
+/* The LTDC driver owns the first frame. Reserve the other in the same SDRAM. */
+Z_GENERIC_SECTION(LINKER_DT_NODE_REGION_NAME_TOKEN(DT_NODELABEL(sdram1)))
+static uint16_t __aligned(32) second_frame[WIDTH * HEIGHT];
+static uint16_t *back;
+static unsigned frames;
 static bool light, redraw = true;
 
 static struct date get_clock(struct rtc_time *time)
@@ -58,7 +63,7 @@ static void handle(const char *line)
 		break;
 	case CMD_LIGHT_ON:
 	case CMD_LIGHT_OFF:
-		if (!frame || (c.action==CMD_LIGHT_ON ? display_blanking_off(lcd) :
+		if (!back || (c.action==CMD_LIGHT_ON ? display_blanking_off(lcd) :
 						    display_blanking_on(lcd))) {
 			reply("ERR LCD");
 			return;
@@ -76,9 +81,9 @@ static void handle(const char *line)
 		struct date view = preview.year ? preview : d;
 		if (c.action==CMD_GET) {
 			snprintk(buf,sizeof(buf),"OK %04d-%02d-%02d %02d:%02d:%02d LUNAR %d %d %d "
-				 "VIEW %04d-%02d-%02d %s LCD %d LIGHT %d",d.year,d.month,d.day,
+				 "VIEW %04d-%02d-%02d %s LCD %d LIGHT %d FRAMES %u",d.year,d.month,d.day,
 				 t.tm_hour,t.tm_min,t.tm_sec,l.year,l.month,l.day,
-				 view.year,view.month,view.day,preview.year?"FIXED":"LIVE",frame!=NULL,light);
+				 view.year,view.month,view.day,preview.year?"FIXED":"LIVE",back!=NULL,light,frames);
 		} else {
 			snprintk(buf,sizeof(buf),"OK LUNAR %d %d %d WEEKDAY %d FESTIVAL [%s] TERM [%s]",
 				 l.year,l.month,l.day,weekday(d),festival(d,l),solar_term(d));
@@ -146,16 +151,30 @@ static void refresh(void)
 	static int last_second = -1;
 	struct rtc_time t = {0};
 	struct date today = get_clock(&t);
-	if (!frame) return;
+	static bool stale = true;
+	static const struct display_buffer_descriptor desc = {
+		.width = WIDTH, .height = HEIGHT, .pitch = WIDTH, .buf_size = sizeof(second_frame),
+	};
+	if (!back) return;
 	bool synced = valid_date(today);
 	struct date focus = focus_date(today);
 	bool full = redraw || today.day!=previous.day || today.month!=previous.month ||
 		    today.year!=previous.year;
 	if (!full && last_second==t.tm_sec) return;
-	if (full) draw_month(frame,focus,today,preview.year!=0);
-	draw_clock(frame,synced?t.tm_hour:-1,t.tm_min,t.tm_sec);
-	if (full) sys_cache_data_flush_range(frame,WIDTH*HEIGHT*sizeof(*frame));
-	else sys_cache_data_flush_range(frame+WIDTH*CLOCK_Y,WIDTH*CLOCK_H*sizeof(*frame));
+	/* A month change invalidates both copies. Refresh each on its next use.
+	 * In steady state only the clock needs repainting on the hidden frame. */
+	if (full || stale) draw_month(back,focus,today,preview.year!=0);
+	draw_clock(back,synced?t.tm_hour:-1,t.tm_min,t.tm_sec);
+	uint16_t *front = display_get_framebuffer(lcd);
+	/* Full-screen writes flush the cache and swap at VSYNC in the LTDC driver. */
+	if (!front || front == back || display_write(lcd,0,0,&desc,back) ||
+	    display_get_framebuffer(lcd) != back) {
+		back = NULL;
+		return;
+	}
+	frames++;
+	back = front;
+	stale = full;
 	redraw = false;
 	previous = today;
 	last_second = t.tm_sec;
@@ -168,10 +187,10 @@ int main(void)
 	calendar_usb_start();
 	if (device_is_ready(lcd)) {
 		uint16_t *p = display_get_framebuffer(lcd);
-		if (check_frame(p)) {
-			frame = p;
+		if (check_frame(p) && check_frame(second_frame)) {
+			back = second_frame;
 			refresh();
-			light = display_blanking_off(lcd)==0;
+			light = back && display_blanking_off(lcd)==0;
 		}
 	}
 	touch_init();
