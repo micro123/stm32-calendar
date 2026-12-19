@@ -36,6 +36,8 @@ static void reply(const char *s)
 	uart_poll_out(usb, '\n');
 }
 
+void storage_status(char *buf, size_t size);
+
 static void handle(const char *line)
 {
 	struct command c = parse(line);
@@ -94,13 +96,17 @@ static void handle(const char *line)
 		reply(buf);
 		return;
 	}
+	case CMD_STORAGE:
+		storage_status(buf, sizeof(buf));
+		reply(buf);
+		return;
 	case CMD_TOUCH:
 		touch_status(buf, sizeof(buf));
 		reply(buf);
 		return;
 	case CMD_HELP:
 		reply("OK GET | SET YYYY-MM-DD HH:MM:SS | SHOW YYYY-MM-DD | QUERY YYYY-MM-DD | "
-		      "TODAY | TOUCH | LIGHT ON/OFF");
+		      "TODAY | TOUCH | STORAGE | LIGHT ON/OFF");
 		return;
 	default:
 		reply("ERR INPUT");

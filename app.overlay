@@ -101,3 +101,25 @@
 		};
 	};
 };
+
+/ {
+	/* Probe the QSPI part in single-wire SPI mode, without initializing a filesystem. */
+	storage_probe: spi-storage {
+		compatible = "zephyr,spi-bitbang";
+		#address-cells = <1>;
+		#size-cells = <0>;
+		cs-gpios = <&gpiob 6 GPIO_ACTIVE_LOW>;
+		clk-gpios = <&gpiob 2 GPIO_ACTIVE_HIGH>;
+		sdo-gpios = <&gpiof 8 GPIO_ACTIVE_HIGH>;
+		sdi-gpios = <&gpiof 9 GPIO_ACTIVE_HIGH>;
+		external_nor: flash@0 {
+			compatible = "jedec,spi-nor";
+			reg = <0>;
+			spi-max-frequency = <250000>;
+			wp-gpios = <&gpiof 7 GPIO_ACTIVE_LOW>;
+			hold-gpios = <&gpiof 6 GPIO_ACTIVE_LOW>;
+			jedec-id = [ef 40 17];
+			size = <DT_SIZE_M(64)>;
+		};
+	};
+};

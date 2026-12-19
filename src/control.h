@@ -11,6 +11,7 @@ enum action {
 	CMD_LIGHT_OFF,
 	CMD_QUERY,
 	CMD_TOUCH,
+	CMD_STORAGE,
 	CMD_HELP
 };
 struct command {

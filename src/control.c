@@ -26,6 +26,8 @@ struct command parse(const char *s)
 		c.action = CMD_LIGHT_OFF;
 	} else if (!strcmp(s, "TOUCH")) {
 		c.action = CMD_TOUCH;
+	} else if (!strcmp(s, "STORAGE")) {
+		c.action = CMD_STORAGE;
 	} else if (!strcmp(s, "HELP")) {
 		c.action = CMD_HELP;
 	} else {
