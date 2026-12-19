@@ -12,6 +12,7 @@ int main(int argc, char **argv)
 		return 1;
 	}
 	start_display(NULL);
+	set_app_page(PAGE_CALENDAR);
 	draw_month(today, today, false);
 	draw_clock(11, 35, 29);
 	lv_refr_now(NULL);

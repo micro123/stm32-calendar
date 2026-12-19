@@ -14,8 +14,8 @@ with serial.Serial(os.environ['CAL_PORT'], 115200, timeout=3, write_timeout=3) a
     time.sleep(0.15)
     port.reset_input_buffer()
     def send(cmd):
-        port.write((cmd + '\n').encode('ascii'))
-        response = port.readline().decode().strip()
+        port.write((cmd + '\n').encode('utf-8'))
+        response = port.readline().decode('utf-8').strip()
         if not response.startswith('OK'):
             sys.exit(response or 'No reply from calendar. Check CAL_PORT (if00).')
         print(response)

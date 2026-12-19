@@ -13,3 +13,7 @@ echo "Gesture and LVGL pointer tests passed"
 cc -std=c11 -Wall -Wextra -Werror -O1 -fsanitize=address,undefined -Isrc \
    tests/sd_layout_test.c src/sd_layout.c -o build/sd_layout_test
 build/sd_layout_test
+cc -std=c11 -Wall -Wextra -Werror -O1 -fsanitize=address,undefined -Isrc \
+   tests/state_test.c src/calendar.c src/control.c src/agenda.c src/alarm.c \
+   src/todo.c src/settings.c src/state_codec.c src/text_format.c -o build/state_test
+build/state_test

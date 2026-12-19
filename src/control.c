@@ -13,6 +13,24 @@ static int digits(const char *p, int n)
 	return v;
 }
 
+static int number(const char *s, int max)
+{
+	int n = 0;
+	if (!*s) {
+		return -1;
+	}
+	while (*s) {
+		if (*s < '0' || *s > '9' || n > max / 10) {
+			return -1;
+		}
+		n = n * 10 + *s++ - '0';
+		if (n > max) {
+			return -1;
+		}
+	}
+	return n;
+}
+
 struct command parse(const char *s)
 {
 	struct command c = {0};
@@ -24,6 +42,20 @@ struct command parse(const char *s)
 		c.action = CMD_LIGHT_ON;
 	} else if (!strcmp(s, "LIGHT OFF")) {
 		c.action = CMD_LIGHT_OFF;
+	} else if (!strncmp(s, "LIGHT LEVEL ", 12)) {
+		c.value = number(s + 12, 10);
+		if (c.value >= 1) {
+			c.action = CMD_LIGHT_LEVEL;
+		}
+	} else if (!strncmp(s, "LIGHT TIMEOUT ", 14)) {
+		c.value = number(s + 14, 3600);
+		if (c.value >= 0) {
+			c.action = CMD_LIGHT_TIMEOUT;
+		}
+	} else if (!strcmp(s, "SETTINGS")) {
+		c.action = CMD_SETTINGS;
+	} else if (!strcmp(s, "PROTO")) {
+		c.action = CMD_PROTO;
 	} else if (!strcmp(s, "TOUCH")) {
 		c.action = CMD_TOUCH;
 	} else if (!strcmp(s, "STORAGE")) {

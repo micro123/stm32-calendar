@@ -1,6 +1,6 @@
 # 编译和开发
 
-直接使用预编译包请看[刷写指南](flashing.md)。下面的流程用于修改源码和构建新的签名镜像。
+直接使用预编译包请看[刷写指南](flashing.md)。串口命令格式见[控制协议](protocol.md)。下面的流程用于修改源码和构建新的签名镜像。
 
 ## 环境
 
@@ -38,7 +38,7 @@ deactivate
 ./tools/flash.sh --check build/secure/factory.bin
 ```
 
-- 主机测试使用同一份 LVGL 界面，检查 36,525 天的日期连续性、已知农历与节气、命令解析、格子命中、指针事件、选回今天和双缓冲切换。预览输出为 `build/calendar.png`。
+- 主机测试使用同一份 LVGL 界面，检查 36,525 天的日期连续性、已知农历与节气、农历周年推算、日程与闹钟命令、持久化记录编解码和 CRC、命令解析、格子命中、指针事件、选回今天、字形白名单和双缓冲切换。预览输出为 `build/calendar.png`。
 - `./build.sh` 只编译和验签。变更 SDK、板级配置或签名密钥后可用 `./build.sh -p always` 做干净构建。
 - `build/secure/factory.bin` 用于首次安装。带参数执行 `./tools/flash.sh build/secure/factory.bin` 烧录这份包，省略参数则脚本会先构建再烧录。
 - `build/secure/application.signed.bin` 用于日常试升级。执行 `./tools/update.sh test`，按[升级步骤](flashing.md#日常升级)验证成功后再确认。
@@ -69,7 +69,7 @@ git push origin "v$version"
 
 芯片共有 16 个 128 KiB 扇区，编程粒度 32 字节。MCUboot 使用 swap using offset，备用槽比主槽多一个扇区。主槽开头为 0x400 字节镜像头，向量表在 `0x08020400`。考虑交换尾部信息，工具将签名应用限制在 768 KiB。不要在槽内的空隙保存用户数据。
 
-1.2.2 本地实测的 MCUboot 为 28,328 字节，签名应用 465,954 字节，距离应用限制还有 320,478 字节。完整包 597,056 字节，包含对齐填充。LVGL 采用 RGB565 直接渲染，两个全屏缓冲共 2,457,600 字节，改变区域自动同步。LTDC 在垂直同步时切换帧。加上初始显示缓冲与山景，链接报告中 SDRAM 共 3,810,400 字节。
+当前本地实测的 MCUboot 为 28,452 字节，签名应用约 560 KiB（573,848 字节），距离应用限制 768 KiB 还有约 208 KiB。完整包 704,928 字节，包含对齐填充。LVGL 采用 RGB565 直接渲染，两个全屏缓冲共 2,457,600 字节，改变区域自动同步。LTDC 在垂直同步时切换帧。加上初始显示缓冲与山景，链接报告中 SDRAM 共 3,810,400 字节。FAT 文件系统、双扇区 Flash 状态和新增字形使应用体积增加；余量仍需在后续功能中关注。
 
 ## 签名密钥
 
@@ -89,12 +89,15 @@ export CALENDAR_KEY="$HOME/.config/my-calendar/signing.pem"
 
 | 文件 | 用途 |
 | --- | --- |
-| [boards](../boards/others/h743ii_usb/) 和 [app.overlay](../app.overlay) | 片内分区、时钟、SDRAM、RTC、触控和 USB |
-| [src/render.c](../src/render.c) | LVGL 控件、日历布局、时钟和事件 |
+| [boards](../boards/others/h743ii_usb/) 和 [app.overlay](../app.overlay) | 片内分区、时钟、SDRAM、RTC、触控、USB 和 SD 磁盘 |
+| [src/render.c](../src/render.c) | LVGL 控件、顶部导航、日历/待办/日程/闹钟/设置独立页面、倒计时、日期标记和闹钟/纪念日弹窗 |
 | [src/touch.c](../src/touch.c) 和 [src/gesture.c](../src/gesture.c) | GT911 读取、LVGL 指针、滑动和日期选择 |
-| [src/main.c](../src/main.c) 和 [src/control.c](../src/control.c) | RTC、显示状态和 PC 命令 |
-| [src/sdcard.c](../src/sdcard.c) 和 [src/sd_layout.c](../src/sd_layout.c) | SDMMC1 只读探测与分区标识 |
-| [src/storage.c](../src/storage.c) | 只读外部 Flash 身份查询 |
-| [src/calendar.c](../src/calendar.c) 和 [tools/months.py](../tools/months.py) | 农历与节气。数据表已入库，需要重建时执行 `.venv/bin/python tools/months.py` |
+| [src/main.c](../src/main.c) 和 [src/control.c](../src/control.c) | RTC、显示状态、背光/自动熄屏、闹钟轮询和 PC 命令 |
+| [src/agenda.c](../src/agenda.c)、[src/alarm.c](../src/alarm.c) 和 [src/todo.c](../src/todo.c) | 日程、闹钟与待办模型、命令和触发判断 |
+| [src/settings.c](../src/settings.c)、[src/backlight.c](../src/backlight.c) | 亮度/熄屏设置与 PB5 软件 PWM 背光 |
+| [src/state.c](../src/state.c)、[src/state_codec.c](../src/state_codec.c) 和 [src/text_format.c](../src/text_format.c) | 双扇区持久化、CRC 记录编解码与 SD 二进制/文本备份恢复 |
+| [src/storage.c](../src/storage.c) | 外部 Flash 探测、按页写入和扇区擦除 |
+| [src/sdcard.c](../src/sdcard.c) 和 [src/sd_layout.c](../src/sd_layout.c) | SD 磁盘探测与分区标识 |
+| [src/calendar.c](../src/calendar.c) 和 [tools/months.py](../tools/months.py) | 农历、节气与农历周年推算。数据表已入库，需要重建时执行 `.venv/bin/python tools/months.py` |
 
 第三方库、数据和字体的许可说明收录在 [licenses](licenses/)。硬件资料来源见[板卡说明](hardware/README.md)。

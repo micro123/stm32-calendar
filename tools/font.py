@@ -15,13 +15,18 @@ zh = font_file('wqy-microhei.ttc')
 roman = font_file('DejaVuSans.ttf')
 serif = font_file('DejaVuSerif.ttf')
 num = '0123456789'
+ascii_chars = ''.join(chr(c) for c in range(32, 127))
 dates = '初一二三四五六七八九十廿正冬腊月闰'
 special = '除夕春节元宵端午七中秋重阳腊八旦劳动国庆小寒大立雨水惊蛰分清明谷夏满芒种至暑处白露霜降雪冬'
 year = '甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥鼠牛虎兔龙蛇马羊猴鸡狗猪年'
+# Chinese event titles are limited to glyphs shipped in the 18 px sparse font.
+events = ('生日纪念会议聚会旅行体检复查还贷缴费考试出差休息上班领证婚礼满月乔迁毕业'
+          '聚餐值班加班发工资搬家看病开学放假倒计时提醒买药运动读书电影约会拜访'
+          '父母孩子朋友无日程关闭闹钟起床睡觉吃药')
 styles = {
-    18: dates + special + '日待校时回今天',
-    24: dates + year + '星期日农历',
-    32: num + '年月',
+    18: ascii_chars + dates + special + '日待校时回今天距管理上一页下一页删除完成撤销待办暂秒视图近期共条未个切换' + events,
+    24: dates + year + '星期日农历设置与管理日程闹钟待办亮度熄屏提醒近期历背光开关详情',
+    32: num + '年月:闹钟提醒纪念日设置与管理历待办程',
     29: num, 46: num + ':-', 118: num
 }
 
@@ -37,6 +42,8 @@ with open(sys.argv[1], 'w') as out:
             font = ImageFont.truetype(path, size)
             left, top, right, bottom = font.getbbox(char)
             w, h = right - left, bottom - top
+            if h < 1:
+                h = 1
             mask = Image.new('L', (w, h))
             ImageDraw.Draw(mask).text((-left, -top), char, fill=255, font=font)
             glyphs.append((ord(char), offset, w, h))

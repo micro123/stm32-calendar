@@ -103,7 +103,7 @@
 };
 
 / {
-	/* Probe the QSPI part in single-wire SPI mode, without initializing a filesystem. */
+	/* Probe the QSPI part in single-wire SPI mode; the last two sectors hold state. */
 	storage_probe: spi-storage {
 		compatible = "zephyr,spi-bitbang";
 		#address-cells = <1>;
@@ -143,4 +143,9 @@
 	clk-div = <60>;
 	max-bus-freq = <25000000>;
 	power-delay-ms = <20>;
+
+	sdmmc_disk: sdmmc-disk {
+		compatible = "zephyr,sdmmc-disk";
+		disk-name = "SD";
+	};
 };

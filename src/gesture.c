@@ -51,3 +51,4 @@ struct date preview_for(struct date selection, struct date today)
 	}
 	return selection;
 }
+
