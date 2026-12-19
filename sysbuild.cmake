@@ -1,0 +1,1 @@
+list(APPEND BOARD_ROOT ${APP_DIR})

@@ -1,0 +1,58 @@
+/* J3: 16 most significant colour bits, DE, HS, VS, CLK, active-high PB5. */
+/* HSI 64 MHz / 8 * 90 / 16 = 45 MHz; GK-7.0 mode 0x7016. */
+&pll3 {
+	clocks = <&clk_hsi>;
+	div-m = <8>;
+	mul-n = <90>;
+	div-r = <16>;
+	status = "okay";
+};
+
+&ltdc {
+	status = "okay";
+	pinctrl-names = "default";
+	pinctrl-0 = <&ltdc_r3_ph9 &ltdc_r4_ph10 &ltdc_r5_ph11 &ltdc_r6_ph12 &ltdc_r7_pg6
+		     &ltdc_g2_ph13 &ltdc_g3_ph14 &ltdc_g4_ph15 &ltdc_g5_pi0 &ltdc_g6_pi1 &ltdc_g7_pi2
+		     &ltdc_b3_pg11 &ltdc_b4_pg12 &ltdc_b5_pi5 &ltdc_b6_pi6 &ltdc_b7_pi7
+		     &ltdc_de_pf10 &ltdc_clk_pg7 &ltdc_hsync_pi10 &ltdc_vsync_pi9>;
+	clocks = <&rcc STM32_CLOCK(APB3, 3)>, <&rcc STM32_SRC_PLL3_R NO_SEL>;
+	ext-sdram = <&sdram1>;
+	bl-ctrl-gpios = <&gpiob 5 GPIO_ACTIVE_HIGH>;
+	width = <1024>;
+	height = <600>;
+	pixel-format = <PANEL_PIXEL_FORMAT_RGB_888>;
+	display-timings {
+		compatible = "zephyr,panel-timing";
+		de-active = <0>;
+		pixelclk-active = <0>;
+		hsync-active = <0>;
+		vsync-active = <0>;
+		hsync-len = <20>;
+		hback-porch = <140>;
+		hfront-porch = <160>;
+		vsync-len = <3>;
+		vback-porch = <20>;
+		vfront-porch = <12>;
+	};
+};
+
+&ltdc_r3_ph9 { slew-rate = "very-high-speed"; };
+&ltdc_r4_ph10 { slew-rate = "very-high-speed"; };
+&ltdc_r5_ph11 { slew-rate = "very-high-speed"; };
+&ltdc_r6_ph12 { slew-rate = "very-high-speed"; };
+&ltdc_r7_pg6 { slew-rate = "very-high-speed"; };
+&ltdc_g2_ph13 { slew-rate = "very-high-speed"; };
+&ltdc_g3_ph14 { slew-rate = "very-high-speed"; };
+&ltdc_g4_ph15 { slew-rate = "very-high-speed"; };
+&ltdc_g5_pi0 { slew-rate = "very-high-speed"; };
+&ltdc_g6_pi1 { slew-rate = "very-high-speed"; };
+&ltdc_g7_pi2 { slew-rate = "very-high-speed"; };
+&ltdc_b3_pg11 { slew-rate = "very-high-speed"; };
+&ltdc_b4_pg12 { slew-rate = "very-high-speed"; };
+&ltdc_b5_pi5 { slew-rate = "very-high-speed"; };
+&ltdc_b6_pi6 { slew-rate = "very-high-speed"; };
+&ltdc_b7_pi7 { slew-rate = "very-high-speed"; };
+&ltdc_de_pf10 { slew-rate = "very-high-speed"; };
+&ltdc_clk_pg7 { slew-rate = "very-high-speed"; };
+&ltdc_hsync_pi10 { slew-rate = "very-high-speed"; };
+&ltdc_vsync_pi9 { slew-rate = "very-high-speed"; };

@@ -1,0 +1,4 @@
+smpmgr==0.20.3
+imgtool==2.4.0
+pyserial==3.5
+lunar_python==1.5.0

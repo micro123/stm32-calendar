@@ -1,0 +1,2 @@
+config BOARD_H743II_USB
+	select SOC_STM32H743XX
